@@ -64,3 +64,7 @@ void TraceTableModel::setRows(QVector<Row> rows) {
     m_rows = rows;
     endResetModel();
 }
+
+const TraceTableModel::Row &TraceTableModel::rowAt(int row) const {
+    return m_rows.at(row);
+}

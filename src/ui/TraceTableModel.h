@@ -13,6 +13,8 @@ public:
         quint64 pc;
         QString op;
         QString args;
+        QString src;
+        QString regs;
     };
 
     enum Column { SeqColumn, PcColumn, OpColumn, ArgsColumn, ColumnCount };
@@ -20,6 +22,7 @@ public:
     explicit TraceTableModel(QVector<Row> rows, QObject *parent = nullptr);
 
     void setRows(QVector<Row> rows);
+    const Row &rowAt(int row) const;
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     int columnCount(const QModelIndex &parent = QModelIndex()) const override;
