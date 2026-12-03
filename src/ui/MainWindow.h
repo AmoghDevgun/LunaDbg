@@ -8,6 +8,8 @@ class QPlainTextEdit;
 class QLineEdit;
 class QTabWidget;
 class DiffWindow;
+class RecorderPanel;
+class DisasmPanel;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -33,4 +35,6 @@ private:
     QLineEdit *m_filter;
     QTabWidget *m_tabs;
     DiffWindow *m_diff;
+    RecorderPanel *m_recorderPanel;
+    DisasmPanel *m_disasm;
 };

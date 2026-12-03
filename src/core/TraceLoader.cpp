@@ -18,8 +18,12 @@ static TraceRow makeRow(const QJsonObject &obj, int index) {
         argArray = obj.value(QStringLiteral("ops")).toArray();
 
     QStringList args;
-    for (const QJsonValue &value : argArray)
-        args.append(QString::number(value.toInt()));
+    for (const QJsonValue &value : argArray) {
+        if (value.isString())
+            args.append(value.toString());
+        else
+            args.append(QString::number(value.toInt()));
+    }
     row.args = QStringLiteral("[%1]").arg(args.join(QStringLiteral(", ")));
 
     row.src = obj.value(QStringLiteral("src")).toString();

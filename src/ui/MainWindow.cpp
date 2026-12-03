@@ -2,6 +2,8 @@
 
 #include "core/TraceLoader.h"
 #include "DiffWindow.h"
+#include "DisasmPanel.h"
+#include "RecorderPanel.h"
 #include "TraceTableModel.h"
 #include "TraceTableWidget.h"
 
@@ -76,6 +78,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     m_tabs->addTab(central, QStringLiteral("Trace"));
     m_diff = new DiffWindow(m_tabs);
     m_tabs->addTab(m_diff, QStringLiteral("Compare"));
+    m_recorderPanel = new RecorderPanel(m_tabs);
+    m_tabs->addTab(m_recorderPanel, QStringLiteral("Recorder"));
+    m_disasm = new DisasmPanel(m_tabs);
+    m_tabs->addTab(m_disasm, QStringLiteral("Disasm"));
     setCentralWidget(m_tabs);
 
     connect(m_filter, &QLineEdit::returnPressed, this, &MainWindow::findNext);
@@ -89,6 +95,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                     QStringLiteral("seq %1").arg(
                         m_model->index(current.row(), TraceTableModel::SeqColumn).data().toInt()));
                 showRow(current.row());
+                m_disasm->highlightRow(current.row());
             });
 
     auto *openAction = new QAction(QStringLiteral("&Open trace..."), this);
@@ -117,10 +124,22 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         m_tabs->setCurrentWidget(m_diff);
     });
 
+    auto *recorderAction = new QAction(QStringLiteral("&Recorder..."), this);
+    connect(recorderAction, &QAction::triggered, this, [this] {
+        m_tabs->setCurrentWidget(m_recorderPanel);
+    });
+
+    auto *disasmAction = new QAction(QStringLiteral("&Disassembly..."), this);
+    connect(disasmAction, &QAction::triggered, this, [this] {
+        m_tabs->setCurrentWidget(m_disasm);
+    });
+
     auto *fileMenu = menuBar()->addMenu(QStringLiteral("&File"));
     fileMenu->addAction(openAction);
     fileMenu->addAction(openTokenAction);
     fileMenu->addAction(compareAction);
+    fileMenu->addAction(recorderAction);
+    fileMenu->addAction(disasmAction);
 
     auto *navigateMenu = menuBar()->addMenu(QStringLiteral("&Navigate"));
     navigateMenu->addAction(first);
@@ -157,6 +176,8 @@ void MainWindow::loadTrace(const QString &path) {
     m_model->setRows(rows);
     setWindowTitle(QStringLiteral("lunadbg - %1").arg(QFileInfo(path).fileName()));
     statusBar()->showMessage(QStringLiteral("%1 instructions").arg(int(rows.size())));
+
+    m_disasm->setTrace(path, rows);
 
     if (!rows.isEmpty())
         gotoRow(0);
