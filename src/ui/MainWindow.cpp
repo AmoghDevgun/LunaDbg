@@ -1,14 +1,14 @@
 #include "MainWindow.h"
 
+#include "core/TraceLoader.h"
+#include "DiffWindow.h"
 #include "TraceTableModel.h"
+#include "TraceTableWidget.h"
 
 #include <QAction>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
@@ -18,7 +18,6 @@
 #include <QPushButton>
 #include <QStatusBar>
 #include <QTableView>
-#include <QTextStream>
 #include <QFontDatabase>
 #include <QPlainTextEdit>
 #include <QSplitter>
@@ -35,7 +34,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     m_table = new QTableView(this);
     m_table->setModel(m_model);
-    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    configureTraceTable(m_table);
     
     m_details = new QPlainTextEdit(this);
     m_details->setReadOnly(true);
@@ -72,7 +71,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     outer->addLayout(filterRow);
     outer->addWidget(splitter);
-    setCentralWidget(central);
+
+    m_tabs = new QTabWidget(this);
+    m_tabs->addTab(central, QStringLiteral("Trace"));
+    m_diff = new DiffWindow(m_tabs);
+    m_tabs->addTab(m_diff, QStringLiteral("Compare"));
+    setCentralWidget(m_tabs);
 
     connect(m_filter, &QLineEdit::returnPressed, this, &MainWindow::findNext);
     connect(findButton, &QPushButton::clicked, this, &MainWindow::findNext);
@@ -108,9 +112,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *openTokenAction = new QAction(QStringLiteral("Open &token..."), this);
     connect(openTokenAction, &QAction::triggered, this, &MainWindow::openToken);
 
+    auto *compareAction = new QAction(QStringLiteral("&Compare traces..."), this);
+    connect(compareAction, &QAction::triggered, this, [this] {
+        m_tabs->setCurrentWidget(m_diff);
+    });
+
     auto *fileMenu = menuBar()->addMenu(QStringLiteral("&File"));
     fileMenu->addAction(openAction);
     fileMenu->addAction(openTokenAction);
+    fileMenu->addAction(compareAction);
 
     auto *navigateMenu = menuBar()->addMenu(QStringLiteral("&Navigate"));
     navigateMenu->addAction(first);
@@ -137,48 +147,19 @@ void MainWindow::openTrace() {
 }
 
 void MainWindow::loadTrace(const QString &path) {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, QStringLiteral("lunadbg"),
-                             QStringLiteral("Cannot open %1").arg(path));
+    QString error;
+    const QVector<TraceRow> rows = loadTraceFile(path, &error);
+    if (!error.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("lunadbg"), error);
         return;
-    }
-
-    QVector<TraceTableModel::Row> rows;
-    QTextStream in(&file);
-
-    while (!in.atEnd()) {
-        const QByteArray line = in.readLine().toUtf8();
-        if (line.trimmed().isEmpty())
-            continue;
-
-        const QJsonObject obj = QJsonDocument::fromJson(line).object();
-        if (obj.value(QStringLiteral("t")).toString() != QStringLiteral("ins"))
-            continue;
-
-        QStringList args;
-        const QJsonArray argArray = obj.value(QStringLiteral("args")).toArray();
-        for (const QJsonValue &value : argArray)
-            args.append(QString::number(value.toInt()));
-
-        QStringList regs;
-        const QJsonObject regObject = obj.value(QStringLiteral("regs")).toObject();
-        for (auto it = regObject.begin(); it != regObject.end(); ++it) {
-            regs.append(QStringLiteral("%1=%2")
-                            .arg(it.key(), it.value().toVariant().toString()));
-        }
-
-        rows.append({obj.value(QStringLiteral("seq")).toInt(),
-                     quint64(obj.value(QStringLiteral("pc")).toInt()),
-                     QString::number(obj.value(QStringLiteral("op")).toInt()),
-                     QStringLiteral("[%1]").arg(args.join(QStringLiteral(", "))),
-                     obj.value(QStringLiteral("src")).toString(),
-                     regs.join(QStringLiteral("  "))});
     }
 
     m_model->setRows(rows);
     setWindowTitle(QStringLiteral("lunadbg - %1").arg(QFileInfo(path).fileName()));
     statusBar()->showMessage(QStringLiteral("%1 instructions").arg(int(rows.size())));
+
+    if (!rows.isEmpty())
+        gotoRow(0);
 
     const QString tokenPath = QFileInfo(path).absolutePath() + QStringLiteral("/token.txt");
     if (QFile::exists(tokenPath))

@@ -6,6 +6,8 @@ class TraceTableModel;
 class QTableView; 
 class QPlainTextEdit;
 class QLineEdit;
+class QTabWidget;
+class DiffWindow;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -29,4 +31,6 @@ private:
     QPlainTextEdit *m_details;
     QPlainTextEdit *m_token;
     QLineEdit *m_filter;
+    QTabWidget *m_tabs;
+    DiffWindow *m_diff;
 };

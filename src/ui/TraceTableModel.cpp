@@ -1,8 +1,12 @@
 #include "TraceTableModel.h"
 
+#include <QBrush>
+#include <QColor>
+
 TraceTableModel::TraceTableModel(QVector<Row> rows, QObject *parent)
     : QAbstractTableModel(parent) {
     m_rows = rows;
+    m_highlight = -1;
 }
 
 int TraceTableModel::rowCount(const QModelIndex &parent) const {
@@ -16,6 +20,9 @@ int TraceTableModel::columnCount(const QModelIndex &parent) const {
 QVariant TraceTableModel::data(const QModelIndex &index, int role) const {
     if (!index.isValid() || index.row() >= m_rows.size())
         return {};
+
+    if (role == Qt::BackgroundRole && index.row() == m_highlight)
+        return QBrush(QColor(255, 200, 200));
 
     if (role != Qt::DisplayRole)
         return {};
@@ -62,7 +69,17 @@ QVariant TraceTableModel::headerData(int section, Qt::Orientation orientation,
 void TraceTableModel::setRows(QVector<Row> rows) {
     beginResetModel();
     m_rows = rows;
+    m_highlight = -1;
     endResetModel();
+}
+
+void TraceTableModel::setHighlightRow(int row) {
+    m_highlight = row;
+    if (m_rows.isEmpty())
+        return;
+
+    emit dataChanged(index(0, 0), index(int(m_rows.size()) - 1, ColumnCount - 1),
+                     {Qt::BackgroundRole});
 }
 
 const TraceTableModel::Row &TraceTableModel::rowAt(int row) const {
