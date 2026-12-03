@@ -5,6 +5,7 @@
 class TraceTableModel;
 class QTableView; 
 class QPlainTextEdit;
+class QLineEdit;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -15,11 +16,17 @@ public:
 private:
     void openTrace();
     void loadTrace(const QString &path);
+    void openToken();
+    void loadToken(const QString &path);
     void showRow(int row);
     void step(int num);
     void gotoRow(int row);
+    void findNext();
+    bool rowMatches(int row, const QString &text) const;
 
     TraceTableModel *m_model;
     QTableView *m_table;
     QPlainTextEdit *m_details;
+    QPlainTextEdit *m_token;
+    QLineEdit *m_filter;
 };
